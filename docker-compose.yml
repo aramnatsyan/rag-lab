@@ -1,5 +1,6 @@
 services:
   db:
+    restart: unless-stopped
     image: pgvector/pgvector:pg16
     environment: {POSTGRES_USER: rag, POSTGRES_PASSWORD: rag, POSTGRES_DB: rag}
     ports: ["5442:5432"]
@@ -7,10 +8,12 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
   ollama:
+    restart: unless-stopped
     image: ollama/ollama
     ports: ["11434:11434"]
     volumes: ["ollama:/root/.ollama"]
   api:
+    restart: unless-stopped
     image: node:22-bookworm
     working_dir: /app
     volumes: ["./api:/app", "./books:/books"]
@@ -18,9 +21,10 @@ services:
     environment:
       DATABASE_URL: postgres://rag:rag@db:5432/rag
       OLLAMA_URL: http://ollama:11434
-    command: sleep infinity
+    command: sh -c "npm run build && node dist/main.js"
     depends_on: [db, ollama]
   web:
+    restart: unless-stopped
     image: node:22-bookworm
     working_dir: /app
     volumes: ["./web:/app"]
