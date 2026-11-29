@@ -1,0 +1,14 @@
+books/*
+!books/.gitkeep
+.env
+vendor/
+.DS_Store
+*.log
+node_modules/
+dist/
+*.out
+models.log
+api/.agents/
+api/.claude/
+api/AGENTS.md
+api/CLAUDE.md
