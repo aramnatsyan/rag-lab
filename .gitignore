@@ -12,3 +12,4 @@ api/.agents/
 api/.claude/
 api/AGENTS.md
 api/CLAUDE.md
+*.tsbuildinfo
