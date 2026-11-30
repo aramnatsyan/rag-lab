@@ -93,3 +93,12 @@ ol.steps li::before { content: counter(s); flex: none; width: 1.5rem; height: 1.
 .mini:disabled { opacity: 0.5; cursor: default; }
 .card code { background: var(--bg); padding: 0 0.3rem; border-radius: 4px; }
 .card a { color: var(--accent); }
+
+.progress{margin-top:12px;display:grid;gap:6px}
+.pstep{opacity:.65;font-size:14px}
+.pstep.now{opacity:1;font-weight:600}
+.pt{opacity:.6;font-variant-numeric:tabular-nums;margin-left:6px}
+
+.pbar{height:12px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden}
+.pfill{height:100%;background:linear-gradient(90deg,#6366f1,#a78bfa);transition:width .3s}
+.pline{display:flex;justify-content:space-between;font-size:14px}

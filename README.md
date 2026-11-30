@@ -1,6 +1,6 @@
 # rag-lab - a local RAG over PDF books (personal R&D, not production)
 
-Ask questions about PDF books in English or Russian. Everything runs locally in Docker: no API keys, nothing leaves the machine. The books themselves are NOT in this repo (`books/` is git-ignored).
+Ask questions about PDF books in English, Russian or Armenian (bge-m3 embeds Armenian; the 3B chat model answers it more roughly). Everything runs locally in Docker: no API keys, nothing leaves the machine. The books themselves are NOT in this repo (`books/` is git-ignored).
 
 ## Stack
 | Part | Tool |

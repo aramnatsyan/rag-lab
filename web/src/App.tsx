@@ -20,7 +20,7 @@ interface Stats {
 }
 
 const API = '/api';
-const EXAMPLES = ['How does a rate limiter work?', 'Что такое консистентное хеширование?', 'How do you design a URL shortener?', 'Как работает кэширование?'];
+const EXAMPLES = ['How does a rate limiter work?', 'Что такое консистентное хеширование?', 'How do you design a URL shortener?', 'Как работает кэширование?', 'Ո՞վ է համարվում ճանապարհային երթևեկության մասնակից'];
 
 const STACK: [string, string, string][] = [
   ['Database', 'PostgreSQL 16 + pgvector', 'vector(1024) column, HNSW index, cosine distance (<=>)'],
@@ -88,6 +88,8 @@ export default function App() {
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState<Answer | null>(null);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState<{ msg: string; at: number; pct: number }[]>([]);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -142,14 +144,31 @@ export default function App() {
   async function ask(text?: string) {
     const q = (text ?? question).trim();
     if (!q) { setError('Type a question first'); return; }
-    setQuestion(q); setError(''); setLoading(true); setResult(null);
+    setQuestion(q); setError(''); setLoading(true); setResult(null); setProgress([]); setElapsed(0);
+    const t0 = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 500);
     try {
-      const res = await fetch(`${API}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, book: selectedBook || undefined }) });
-      if (!res.ok) throw new Error(`API error ${res.status}`);
-      setResult((await res.json()) as Answer);
+      const res = await fetch(`${API}/ask-stream`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, book: selectedBook || undefined }) });
+      if (!res.ok || !res.body) throw new Error(`API error ${res.status}`);
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() ?? '';
+        for (const line of lines.filter(Boolean)) {
+          const m = JSON.parse(line);
+          if (m.type === 'progress') setProgress((p) => [...p, { msg: m.msg, at: Date.now() - t0, pct: m.pct }]);
+          else if (m.type === 'result') setResult(m.result as Answer);
+          else if (m.type === 'error') throw new Error(m.msg);
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed');
-    } finally { setLoading(false); }
+    } finally { clearInterval(timer); setLoading(false); }
   }
 
   const total = result ? Math.max(1, result.steps.reduce((a, s) => a + s.ms, 0)) : 1;
@@ -160,7 +179,7 @@ export default function App() {
     <main className="app">
       <header className="header">
         <div className="logo">RAG</div>
-        <div><h1>Ask the book</h1><p className="sub">A local retrieval-augmented generation lab over a PDF. Ask in English or Russian.</p></div>
+        <div><h1>Ask the book</h1><p className="sub">A local retrieval-augmented generation lab over a PDF. Ask in English, Russian or Armenian.</p></div>
         <span className="badge">Local, no API keys</span>
       </header>
 
@@ -174,7 +193,19 @@ export default function App() {
           <button onClick={() => ask()} disabled={loading}>{loading ? 'Working...' : 'Ask'}</button>
         </div>
         <div className="examples">{EXAMPLES.map((e) => <button key={e} className="ex" onClick={() => ask(e)} disabled={loading}>{e}</button>)}</div>
-        {loading && <p className="hint">Embedding the question, searching pgvector, generating the answer (a few seconds to a minute on CPU)...</p>}
+        {loading && (() => {
+          const last = progress[progress.length - 1];
+          const pct = last?.pct ?? 0;
+          return (
+            <div className="progress">
+              <div className="pbar"><div className="pfill" style={{ width: `${pct}%` }} /></div>
+              <div className="pline"><b>{pct}% of 100%</b> <span className="pt">{elapsed}s</span></div>
+              {progress.filter((p, i) => i === progress.length - 1 || !p.msg.startsWith('Writing')).map((p, i, arr) => <div key={i} className={i === arr.length - 1 ? 'pstep now' : 'pstep'}>{i === arr.length - 1 ? '⏳' : '✓'} {p.msg} <span className="pt">{(p.at / 1000).toFixed(1)}s</span></div>)}
+              {!last && <div className="pstep now">⏳ Starting...</div>}
+              <div className="hint">The bar is an estimate: it moves with the tokens the model writes. Generation runs on the CPU.</div>
+            </div>
+          );
+        })()}
         {error && <p className="error">{error}</p>}
       </section>
 

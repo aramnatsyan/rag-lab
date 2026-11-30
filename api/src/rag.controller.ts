@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
 import { basename, join } from 'node:path';
 import { readdir } from 'node:fs/promises';
@@ -55,5 +55,21 @@ export class RagController {
     const q = body?.question?.trim();
     if (!q || q.length > 500) throw new BadRequestException('question must be 1-500 characters');
     return this.rag.ask(q, body.book || undefined);
+  }
+
+  // same as /ask, but streams one JSON line per stage so the page can show progress
+  @Post('ask-stream')
+  async askStream(@Body() body: { question?: string; book?: string }, @Res() res: any) {
+    const q = body?.question?.trim();
+    if (!q || q.length > 500) throw new BadRequestException('question must be 1-500 characters');
+    res.setHeader('Content-Type', 'application/x-ndjson');
+    const send = (o: object) => res.write(JSON.stringify(o) + '\n');
+    try {
+      const result = await this.rag.ask(q, body.book || undefined, 4, (msg, pct) => send({ type: 'progress', msg, pct }));
+      send({ type: 'result', result });
+    } catch (e) {
+      send({ type: 'error', msg: (e as Error).message });
+    }
+    res.end();
   }
 }
